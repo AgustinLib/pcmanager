@@ -30,7 +30,7 @@ Antes de cambiar cualquier ajuste de Windows o del procesador, la app guarda có
 
 ### Packs de sonido
 
-Este repositorio **no incluye grabaciones**: los packs de la comunidad de Mechvibes pertenecen a sus autores y la mayoría solo permiten uso personal. Para tener sonidos:
+La app trae 10 sonidos de teclado generados por ella misma, listos para usar. Este repositorio **no incluye grabaciones**: los packs de la comunidad de Mechvibes pertenecen a sus autores y la mayoría solo permiten uso personal. Para añadir grabaciones de teclados y ratones reales:
 
 1. Consigue un pack con formato Mechvibes (un `.zip` con `config.json` y sus archivos de audio).
 2. En **Sonido de teclas**, pulsa **Importar packs (.zip)** y elige el archivo.

@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; connect-src 'self' data: blob:">
+
+<title>Sonido de teclas — SugusManager</title>
+<style>
+  :root{
+    --bg:#0b0a12; --panel:#15131f; --panel2:#1b1828; --line:#29253a;
+    --text:#e8edf7; --muted:#9b95b0; --accent:#a970ff;
+    --u: clamp(28px, calc((100vw - 110px) / 16), 58px);
+    --gap: 6px;
+  }
+  html[data-theme="contrast"]{--panel:#1e1a2e;--panel2:#28233c;--line:#463e68;--text:#f8f9fd;--muted:#c6c0de;--accent:#b894ff}
+  *{box-sizing:border-box}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#2f2945;border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background:#40385c;border:2px solid transparent;background-clip:padding-box}
+  html,body{margin:0;background:transparent;color:var(--text);
+    font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  button,select,input,textarea{font:inherit;color:inherit}
+  main{max-width:1120px;margin:0 auto;padding:20px 20px 40px}
+
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(145deg,#f5b84b,#e0743a);
+    display:grid;place-items:center;font-weight:800;color:#14072e;font-size:20px;box-shadow:0 4px 0 #8a4320}
+  h1{margin:0;font-size:22px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted)}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+    background:var(--panel2);border:1px solid var(--line);cursor:pointer;user-select:none}
+  .pill:hover{border-color:#4a4368}
+  .pill.off{opacity:.6}
+  /* ---------- Control de volumen (tipo mezclador) ---------- */
+  .volbox{display:flex;align-items:center;gap:14px;padding:8px 14px 8px 8px;border-radius:14px;
+    background:var(--panel2);border:1px solid var(--line)}
+  .mute{display:flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;
+    font:inherit;font-weight:600;background:#2c2742;color:var(--text);min-width:132px;justify-content:center}
+  .mute:hover{filter:brightness(1.15)}
+  .mute .ic{font-size:18px}
+  .volbox.muted .mute{background:#dc2626;color:#fff;animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 5px #dc262633}}
+  .vrows{display:grid;gap:4px}
+  .vrow{display:grid;grid-template-columns:92px 150px 40px;align-items:center;gap:8px;font-size:13px}
+  .vrow span:last-child{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .volbox.muted .vrows{opacity:.4}
+  .batbox{display:grid;gap:6px;padding:8px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);min-width:250px}
+  .bat-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+  .bat-title{font-weight:600;font-size:13px}
+  .bat-switch{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    border-radius:999px;padding:3px 10px 3px 4px;cursor:pointer;font-size:12px;font-weight:600}
+  .bat-switch i{width:26px;height:15px;border-radius:999px;background:#3a404d;position:relative;transition:background .15s}
+  .bat-switch i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#cfd3dc;transition:left .15s}
+  .bat-switch.on{color:#34c759;border-color:#2d6b3c}
+  .bat-switch.on i{background:#34c759}
+  .bat-switch.on i::after{left:13px;background:#fff}
+  .bat-devs{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);min-height:20px;align-items:center}
+  .bat-dev{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--text)}
+  .bat-dev.stale{opacity:.6}
+  .bat-ico{width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;position:relative;box-sizing:border-box;padding:1px}
+  .bat-ico::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:3px;background:currentColor;border-radius:0 1px 1px 0}
+  .bat-ico b{display:block;height:100%;border-radius:1px}
+  .count{color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600}
+
+  /* ---------- Teclado ---------- */
+  .board{padding:18px;border-radius:18px;background:linear-gradient(#20242d,#191c23);
+    border:1px solid var(--line);box-shadow:0 20px 40px -20px #000a, inset 0 1px 0 #ffffff0d}
+  .board-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--muted)}
+  .seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 1px 0 #ffffff12 inset}
+  .hint{color:var(--muted);font-size:13px}
+  .hint b{color:var(--text)}
+  .brush-dot{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:4px;
+    border:1px solid #ffffff40}
+
+  .kb-scroll{overflow-x:auto;padding-bottom:4px}
+  .kb{width:max-content;margin:0 auto;padding:10px;border-radius:12px;background:#0b0d11;
+    box-shadow:inset 0 2px 8px #000c}
+  .kb.paint .key{cursor:crosshair}
+  .row{display:flex}
+  .row.frow{margin-bottom:8px}
+  .key{--sw:#3b82f6;position:relative;
+    width:calc(var(--u) * var(--w,1) - var(--gap));height:calc(var(--u) - var(--gap));
+    margin:calc(var(--gap) / 2);border-radius:7px;cursor:pointer;user-select:none;
+    background:linear-gradient(#3a3f4b,#2b2f38);
+    box-shadow:0 4px 0 #15171c, 0 5px 0 color-mix(in srgb,var(--sw) 70%,#000), inset 0 1px 0 #ffffff14;
+    transition:transform .05s, box-shadow .05s, filter .15s}
+  .key::before{content:"";position:absolute;inset:3px 4px 7px;border-radius:5px;
+    background:linear-gradient(#444a58,#353a45);box-shadow:inset 0 1px 0 #ffffff12}
+  .key .lbl{position:absolute;left:8px;top:5px;font-size:clamp(9px,calc(var(--u)*.22),13px);
+    color:#d5d9e3;white-space:nowrap;z-index:1;pointer-events:none}
+  .key .stem{position:absolute;right:6px;bottom:9px;width:8px;height:8px;border-radius:2px;z-index:1;
+    background:var(--sw);box-shadow:0 0 6px color-mix(in srgb,var(--sw) 60%,transparent), 0 0 0 1px #00000060;pointer-events:none}
+  .key.assigned .stem{width:10px;height:10px}
+  .key.down{transform:translateY(4px);box-shadow:0 0 0 #15171c, 0 1px 0 color-mix(in srgb,var(--sw) 70%,#000), inset 0 1px 0 #ffffff14;
+    filter:brightness(1.25) drop-shadow(0 0 10px color-mix(in srgb,var(--sw) 55%,transparent))}
+  .kb.tint .key::before{background:linear-gradient(color-mix(in srgb,var(--sw) 38%,#444a58),color-mix(in srgb,var(--sw) 28%,#30343e))}
+  .key.flash{animation:flash .35s}
+  @keyframes flash{0%{filter:brightness(1.8)}100%{filter:none}}
+
+  /* ---------- Layout inferior ---------- */
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:16px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+
+  .sw-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+  .sw{position:relative;display:flex;gap:10px;align-items:flex-start;text-align:left;
+    padding:10px 10px 10px 12px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+  .sw:hover{border-color:#4a4368}
+  .sw.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+  .sw .sq{flex:none;width:26px;height:26px;border-radius:6px;background:var(--c);position:relative;
+    box-shadow:inset 0 -3px 0 #0005, 0 0 0 1px #ffffff20}
+  .sw .sq::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:#0008}
+  .sw .nm{font-weight:600}
+  .sw .tg{font-size:11px;color:var(--muted);margin-left:4px}
+  .sw .ds{font-size:12px;color:var(--muted);margin-top:2px}
+  .sw .play,.sw .del{position:absolute;right:6px;top:6px;border:0;background:#0003;border-radius:6px;
+    width:24px;height:24px;cursor:pointer;color:var(--muted);display:grid;place-items:center;font-size:11px}
+  .sw .del{top:auto;bottom:6px}
+  .sw .play:hover,.sw .del:hover{color:var(--text);background:#0006}
+  .sw .num{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .sw-head{grid-column:1/-1;font-size:12px;color:var(--muted);margin:6px 0 -2px;display:flex;gap:8px;align-items:center}
+  .sw-head::after{content:"";flex:1;height:1px;background:var(--line)}
+  .sw-head:first-child{margin-top:0}
+  body:not(.desktop) .desktop-only{display:none}
+
+  .upload{margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    padding:10px;border:1px dashed #4a4368;border-radius:11px;color:var(--muted);font-size:13px}
+  .upload input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:140px}
+
+  .field{margin-bottom:14px}
+  .field label{display:flex;justify-content:space-between;margin-bottom:6px}
+  .field label span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+  .check{display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer}
+  .check input{accent-color:var(--accent);width:16px;height:16px}
+  .btns{display:flex;flex-wrap:wrap;gap:6px}
+  .btn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 10px;cursor:pointer}
+  .btn:hover{border-color:#4a4368}
+  .btn.danger:hover{border-color:#b54848;color:#ffb3b3}
+  .sub{font-size:12px;color:var(--muted);margin:14px 0 8px}
+
+  textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg);border:1px solid var(--line);
+    border-radius:10px;padding:12px;outline:none}
+  textarea:focus{border-color:#4a5262}
+  .test{margin-top:16px}
+  footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+
+  .banner{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--accent);color:#14072e;
+    padding:10px 18px;border-radius:999px;font-weight:600;box-shadow:0 10px 30px #0008;transition:opacity .3s, transform .3s;z-index:9}
+  .banner.hide{opacity:0;transform:translate(-50%,20px);pointer-events:none}
+  .toast{position:fixed;right:18px;top:18px;background:var(--panel2);border:1px solid var(--line);padding:10px 14px;
+    border-radius:10px;box-shadow:0 10px 30px #0008;opacity:0;transform:translateY(-8px);transition:.25s;z-index:10;max-width:320px}
+  .toast.show{opacity:1;transform:none}
+  /* ---------- Interfaz por pestañas (v2) ---------- */
+  [hidden]{display:none !important}
+  .toast{top:auto;bottom:18px;transform:translateY(8px)}
+  /* ---------- Marca SUGUS ---------- */
+  .by{display:inline-block;vertical-align:1px;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11px;
+    font-weight:600;letter-spacing:.04em;color:#fff;background:linear-gradient(135deg,#8a4dff,#ff5fa2)}
+  .by b{font-weight:900;letter-spacing:.12em}
+  .lead{font-size:14px;color:var(--muted)}
+  .watermark{position:fixed;right:22px;bottom:8px;z-index:0;pointer-events:none;user-select:none;
+    font-weight:900;font-size:64px;letter-spacing:.18em;line-height:1;color:#ffffff09}
+  .watermark small{display:block;text-align:right;font-size:11px;letter-spacing:.3em;color:#ffffff22;margin-top:2px}
+  main{position:relative;z-index:1}
+  main{max-width:1240px;margin:0;padding:6px 4px 22px}
+  header{margin-bottom:12px}
+  .profiles{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .plabel{color:var(--muted);font-size:13px;font-weight:600;margin-right:4px}
+  .prof-list{display:flex;gap:8px;flex-wrap:wrap}
+  .prof{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;
+    padding:6px 30px 6px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;line-height:1.2}
+  .prof:hover{border-color:#4a4368}
+  .prof b{font-size:13px}
+  .prof small{font-size:11px;color:var(--muted)}
+  .prof.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .prof.on b::before{content:"● ";color:var(--accent)}
+  .prof .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:6px;
+    display:grid;place-items:center;color:var(--muted);font-size:12px}
+  .prof .x:hover{background:#0005;color:#ffb3b3}
+  .prof-empty{color:var(--muted);font-size:13px}
+  .prof-form{display:flex;gap:6px;align-items:center}
+  .prof-form input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:170px;outline:none}
+  .prof-form input:focus{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#14072e;border-color:var(--accent);font-weight:600}
+  .btn.add{border-style:dashed}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .tabs button{border:0;background:none;padding:9px 16px;cursor:pointer;color:var(--muted);font-weight:600;
+    border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs button:hover{color:var(--text)}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+  .tabs small{font-weight:400;color:var(--muted);margin-left:4px}
+  .tab-page{display:none}
+  .tab-page.on{display:block}
+  body:not(.desktop) .tab-page.desktop-only{display:none}
+
+  .sw-list{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+  .sw{align-items:center;padding:8px 38px 8px 10px;min-height:52px}
+  .sw .sq{width:22px;height:22px}
+  .sw .sq::after{content:none}
+  .sw .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sw .tg{display:block;margin:0;font-size:11.5px}
+  .sw .play{top:50%;transform:translateY(-50%);right:8px}
+  .sw .del{top:50%;bottom:auto;right:64px;transform:translateY(-50%);width:24px;height:24px}
+  .sw .fav{position:absolute;top:50%;right:36px;transform:translateY(-50%);border:0;background:#0003;border-radius:6px;
+    width:24px;height:24px;cursor:pointer;color:var(--muted);display:grid;place-items:center;font-size:14px;line-height:1}
+  .sw .fav:hover{color:#ffd166;background:#0006}
+  .sw .fav.on{color:#ffc43d}
+  .sw{padding-right:64px}
+  .sw:has(.del){padding-right:92px}
+  .fav-empty{grid-column:1/-1;color:var(--muted);font-size:13px;padding:14px 4px}
+  .grp.favs.on{background:#ffc43d;border-color:#ffc43d}
+  .sw.sel{background:color-mix(in srgb,var(--c) 14%,var(--panel2))}
+  .sw.sel .sq::after{content:"✓";color:#000b;font-size:13px}
+  .grp-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px}
+  .grp{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:999px;
+    padding:6px 10px;cursor:pointer;font-weight:600;font-size:12.5px;display:inline-flex;gap:5px;align-items:center}
+  .grp small{font-weight:500;opacity:.7}
+  .grp:hover{color:var(--text)}
+  .grp.on{background:var(--accent);border-color:var(--accent);color:#14072e}
+  .grp.has:not(.on){color:var(--text);border-color:var(--accent)}
+  .grp.has::before{content:"✓";font-size:11px}
+  .sw-head{margin:10px 0 0}
+  .sw-head small{font-size:11px;opacity:.8}
+
+  .opts{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .opts .check{margin:0}
+  .opts .q{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--panel2);
+    border:1px solid var(--line);font-size:10px;color:var(--muted)}
+  .opts label.btn{display:inline-flex;align-items:center}
+
+  .board{padding:14px 16px}
+  .board-top{margin-bottom:10px}
+  .board textarea{margin-top:12px;min-height:0}
+  .note{color:var(--muted);font-size:13px;margin:12px 0 0}
+
+  /* ---------- Ayuda al pasar el ratón ---------- */
+  .tip{position:relative}
+  .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 10px);width:max-content;max-width:320px;
+    padding:9px 12px;border-radius:10px;background:#262138;border:1px solid #5a5080;color:var(--text);
+    font-size:12.5px;line-height:1.45;font-weight:400;white-space:normal;text-align:left;box-shadow:0 12px 30px #000b;
+    opacity:0;transform:translateY(4px);transition:opacity .15s, transform .15s;pointer-events:none;z-index:20}
+  .tip:hover::after,.tip:focus-within::after{opacity:1;transform:none}
+  .opts .check:hover .q{border-color:var(--accent);color:var(--text)}
+
+  /* ---------- Prueba de teclado: teclas pulsadas en color ---------- */
+  .key.hit::before{background:linear-gradient(color-mix(in srgb,var(--accent) 46%,#444a58),color-mix(in srgb,var(--accent) 34%,#353a45))}
+  .key.hit .lbl{color:#fff}
+  .key.down::before{background:linear-gradient(#ff8ec3,#c56bff);box-shadow:inset 0 1px 0 #ffffff66}
+  .key.down .lbl{color:#1a0730;font-weight:700}
+  .key.down{filter:brightness(1.08) drop-shadow(0 0 12px #e07bffcc)}
+  .tested{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+
+  /* ---------- Idioma ---------- */
+  .langbox{display:inline-flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;border-radius:14px;background:var(--panel2);
+    border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap}
+  .langbox select{width:auto;padding:5px 8px;background:var(--panel);cursor:pointer;font-weight:500}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="lead">Elige cómo suenan tu teclado y tu ratón en todo Windows. <span class="by">made by <b>SUGUS</b></span></p>
+    </div>
+    <div class="spacer"></div>
+    <label class="langbox"><span>🌐 Idioma</span>
+      <select id="langSel"><option value="es">Español</option><option value="en">English</option></select></label>
+    <div class="batbox desktop-only" id="batbox">
+      <div class="bat-head">
+        <span class="bat-title">🔋 Batería de los dispositivos</span>
+        <button class="bat-switch" id="batSwitch" role="switch" aria-checked="false" title="Un icono por dispositivo inalámbrico (teclado, ratón, cascos) en la barra de tareas, junto al reloj"><i></i><span id="batState">Desactivado</span></button>
+      </div>
+      <div class="bat-devs" id="batDevs"></div>
+    </div>
+    <div class="volbox" id="volbox">
+      <button class="mute" id="muteBtn" title="Silenciar / activar el sonido"></button>
+      <div class="vrows">
+        <label class="vrow"><span>⌨️ Teclado</span><input type="range" id="vol" min="0" max="1" step="0.01"><span id="volV"></span></label>
+        <label class="vrow desktop-only"><span>🖱️ Ratón</span><input type="range" id="mvol" min="0" max="1" step="0.01"><span id="mvolV"></span></label>
+      </div>
+    </div>
+  </header>
+
+  <section class="profiles">
+    <span class="plabel">💾 Perfiles</span>
+    <div class="prof-list" id="profList"></div>
+    <button class="btn add" id="profAdd">+ Guardar actual</button>
+    <form class="prof-form" id="profForm" hidden>
+      <input type="text" id="profName" maxlength="20" placeholder="Nombre del perfil" autocomplete="off">
+      <button class="btn primary" type="submit">Guardar</button>
+      <button class="btn" type="button" id="profCancel">Cancelar</button>
+    </form>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="keys">⌨️ Teclado <small id="tabKeys"></small></button>
+    <button data-tab="test">🎹 Prueba de teclado</button>
+    <button data-tab="mouse" class="desktop-only">🖱️ Ratón <small id="tabMouse"></small></button>
+  </nav>
+
+  <!-- TECLADO: elegir el sonido -->
+  <section class="tab-page panel" data-page="keys">
+    <div class="sw-list" id="swList"></div>
+    <div class="opts">
+      <label class="check tip" data-tip="Al soltar la tecla se oye su «clac» de vuelta, como en un teclado de verdad. Apagado, solo suena al pulsar.">
+        <input type="checkbox" id="release"> Sonido al soltar la tecla <span class="q">?</span></label>
+      <label class="check tip" data-tip="Cada tecla usa su propia grabación y cambia un poco de tono y de fuerza, como en un teclado de verdad. Apagado, todas las teclas suenan exactamente igual.">
+        <input type="checkbox" id="vari"> Variación natural <span class="q">?</span></label>
+      <div class="spacer"></div>
+      <label class="btn" title="Usar un archivo de audio tuyo como sonido de teclado">➕ Subir mi sonido<input type="file" id="customFile" accept="audio/*" hidden></label>
+      <button class="btn desktop-only" id="importPacks">📦 Importar packs (.zip)</button>
+      <button class="btn desktop-only" id="openPacks">📂 Carpeta de sonidos</button>
+    </div>
+  </section>
+
+  <!-- PRUEBA DE TECLADO -->
+  <section class="tab-page" data-page="test">
+    <div class="board">
+      <div class="board-top">
+        <span class="hint">Pulsa cualquier tecla (o haz clic en el dibujo). Sonando: <b id="nowKeys"></b></span>
+        <div class="spacer"></div>
+        <span class="tested" id="tested"></span>
+        <button class="btn" id="hitClear" title="Quitar el color de las teclas ya probadas">Limpiar colores</button>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="kb-scroll"><div class="kb" id="kb"></div></div>
+      <textarea id="test" rows="2" placeholder="Escribe algo aquí para probar…"></textarea>
+    </div>
+  </section>
+
+  <!-- MOUSE -->
+  <section class="tab-page panel desktop-only" data-page="mouse">
+    <div class="sw-list" id="mouseList"></div>
+    <p class="note">Suena cuando haces clic o mueves la rueda en cualquier parte de Windows, aunque SugusManager esté minimizado o cerrado a la bandeja.</p>
+  </section>
+</main>
+
+<div class="watermark" aria-hidden="true">SUGUS<small>MADE BY SUGUS</small></div>
+<div class="banner" id="banner">Pulsa cualquier tecla o haz clic para activar el sonido</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Dentro de SugusManager la página vive en un marco: la app le presta el puente con Windows
+   (teclas globales, packs de sonido, batería). Abierta suelta en un navegador, funciona sin él. */
+try { if (parent !== window && parent.TeclazoBridge) window.teclazo = parent.TeclazoBridge; } catch (e) { /* sin puente */ }
+try { const th = parent.document.documentElement.dataset.theme; if (th) document.documentElement.dataset.theme = th; } catch (e) { /* suelta */ }
+</script>
+<script>
+/* =====================================================================
+   0) IDIOMA (español / inglés)
+   La pantalla está escrita en español. En inglés, cada texto se busca en esta tabla:
+   los fijos se traducen solos al aparecer en la página y los que llevan datos pasan por T().
+   ===================================================================== */
+const EN = {
+  'Elige cómo suenan tu teclado y tu ratón en todo Windows.': 'Choose how your keyboard and mouse sound all across Windows.',
+  '🌐 Idioma': '🌐 Language',
+  '🔋 Batería de los dispositivos': '🔋 Device battery',
+  'Un icono por dispositivo inalámbrico (teclado, ratón, cascos) en la barra de tareas, junto al reloj': 'One icon per wireless device (keyboard, mouse, headset) in the taskbar, next to the clock',
+  'Desactivado': 'Off', 'Activado': 'On',
+  'Silenciar / activar el sonido': 'Mute / unmute',
+  '⌨️ Teclado': '⌨️ Keyboard', '🖱️ Ratón': '🖱️ Mouse',
+  '💾 Perfiles': '💾 Profiles', '+ Guardar actual': '+ Save current', 'Nombre del perfil': 'Profile name',
+  'Guardar': 'Save', 'Cancelar': 'Cancel',
+  '🎹 Prueba de teclado': '🎹 Keyboard test',
+  'Sonido al soltar la tecla': 'Key release sound',
+  'Al soltar la tecla se oye su «clac» de vuelta, como en un teclado de verdad. Apagado, solo suena al pulsar.': 'When you let go of a key you hear it clack back up, like on a real keyboard. Off: keys only sound when pressed.',
+  'Variación natural': 'Natural variation',
+  'Cada tecla usa su propia grabación y cambia un poco de tono y de fuerza, como en un teclado de verdad. Apagado, todas las teclas suenan exactamente igual.': 'Each key uses its own recording and varies slightly in pitch and strength, like a real keyboard. Off: every key sounds exactly the same.',
+  '➕ Subir mi sonido': '➕ Upload my sound',
+  'Usar un archivo de audio tuyo como sonido de teclado': 'Use an audio file of your own as the keyboard sound',
+  '📦 Importar packs (.zip)': '📦 Import packs (.zip)', '📂 Carpeta de sonidos': '📂 Sounds folder',
+  'Pulsa cualquier tecla (o haz clic en el dibujo). Sonando:': 'Press any key (or click the drawing). Now playing:',
+  'Limpiar colores': 'Clear colours', 'Quitar el color de las teclas ya probadas': 'Remove the colour from the keys already tested',
+  '{0} de {1} teclas probadas': '{0} of {1} keys tested',
+  '{0} pulsaciones': '{0} key presses',
+  'Escribe algo aquí para probar…': 'Type something here to try it…',
+  'Suena cuando haces clic o mueves la rueda en cualquier parte de Windows, aunque SugusManager esté minimizado o cerrado a la bandeja.': 'Plays when you click or scroll anywhere in Windows, even if SugusManager is minimized or closed to the tray.',
+  'Pulsa cualquier tecla o haz clic para activar el sonido': 'Press any key or click to enable sound',
+  '⭐ Favoritos': '⭐ Favorites', 'Todos los teclados': 'All keyboards', 'Switches sueltos': 'Loose switches',
+  'Más teclados': 'More keyboards', 'Generados': 'Synthesized', '➕ Tus sonidos': '➕ Your sounds',
+  '⭐ «{0}» añadido a Favoritos.': '⭐ “{0}” added to Favorites.', '«{0}» quitado de Favoritos.': '“{0}” removed from Favorites.',
+  'Todavía no tienes favoritos. Pulsa la ☆ de cualquier teclado (en «Todos los teclados» o en otra sección) y aparecerá aquí.': 'No favorites yet. Click the ☆ on any keyboard (in “All keyboards” or another section) and it will show up here.',
+  'Escuchar sin elegirlo': 'Listen without selecting it', 'Quitar de Favoritos': 'Remove from Favorites',
+  'Guardar en Favoritos': 'Add to Favorites', 'Eliminar': 'Delete',
+  'Sin sonido': 'No sound', 'Los clics no suenan': 'Clicks are silent',
+  'No hay packs de ratón. Importa uno desde la pestaña Teclado → «Importar packs (.zip)».': 'No mouse packs. Import one from the Keyboard tab → “Import packs (.zip)”.',
+  'Elige un teclado y un ratón, y guárdalos aquí para volver a ellos con un clic.': 'Pick a keyboard and a mouse and save them here to come back to them in one click.',
+  'Borrar perfil': 'Delete profile',
+  'Perfil {0}': 'Profile {0}', 'Perfil «{0}» borrado.': 'Profile “{0}” deleted.', 'Perfil «{0}»: {1}': 'Profile “{0}”: {1}',
+  'Perfil «{0}» actualizado.': 'Profile “{0}” updated.', 'Perfil «{0}» guardado.': 'Profile “{0}” saved.',
+  'No se pudo guardar (almacenamiento lleno).': 'Could not save (storage is full).',
+  'Añadido: {0}': 'Added: {0}', 'Ya los tenías (no se duplicaron): {0}': 'You already had these (not duplicated): {0}',
+  'No se pudo importar: {0}': 'Could not import: {0}',
+  'Silenciado': 'Muted', 'Sonido': 'Sound',
+  'Clic para volver a activar el sonido': 'Click to unmute', 'Clic para silenciar todo': 'Click to mute everything',
+  'Teclado': 'Keyboard', 'Ratón': 'Mouse', 'Cascos': 'Headset', 'Dispositivo': 'Device',
+  'Actívalo para verla abajo a la derecha, junto al reloj.': 'Turn it on to see it at the bottom right, next to the clock.',
+  'Buscando dispositivos…': 'Looking for devices…',
+  'No hay dispositivos inalámbricos con batería conectados.': 'No wireless devices with a battery are connected.',
+  ' — cargando': ' — charging', ' — dormido, última lectura': ' — asleep, last reading',
+  'Sonido subido por ti.': 'Sound uploaded by you.', 'No se ha podido leer ese archivo de audio.': 'That audio file could not be read.',
+  'Archivo pesado: se usa solo en esta sesión (no se guarda).': 'Large file: used for this session only (not saved).',
+  '«{0}» añadido y elegido.': '“{0}” added and selected.',
+  'Grabado': 'Recorded', ' · pack de {0}': ' · pack by {0}', 'Propio': 'Custom',
+  // tipos de teclado y de switch
+  'Lineal': 'Linear', 'Reaper · lineal': 'Reaper · linear', 'Magnético (HE)': 'Magnetic (HE)',
+  'Modificado · lubricado': 'Modded · lubed', 'Clicky gamer': 'Gamer clicky', 'Lineal lubricado': 'Lubed linear',
+  'Ratón suave': 'Soft mouse', 'Táctil': 'Tactile', 'Lineal pesado': 'Heavy linear', 'Amortiguado': 'Dampened',
+  'Electrocapacitivo': 'Electro-capacitive', 'Azul': 'Blue', 'Marrón': 'Brown', 'Rojo': 'Red', 'Cremoso': 'Creamy',
+  'Negro': 'Black', 'Cúpula': 'Dome', 'Resorte': 'Spring', 'Máquina de escribir': 'Typewriter', 'Óptico': 'Optical',
+  'Silencioso': 'Silent',
+  // teclas del dibujo
+  'Bloq Mayús': 'Caps Lock', 'Inicio': 'Home', 'Fin': 'End', 'RePág': 'PgUp', 'AvPág': 'PgDn', 'ImpPt': 'PrtSc', 'Supr': 'Del',
+};
+let LANG = (() => {
+  try { const l = JSON.parse(localStorage.getItem('teclazo.v1') || '{}').lang; if (l === 'es' || l === 'en') return l; } catch (e) { /* sin ajustes */ }
+  let app = ''; try { app = parent.document.documentElement.lang || ''; } catch (e) { /* suelta */ }
+  return /^(es|ca|gl|eu)/i.test(app || navigator.language || 'es') ? 'es' : 'en';
+})();
+document.documentElement.lang = LANG;
+/* Texto con datos: T('Perfil «{0}» borrado.', nombre) */
+function T(s, ...args){
+  let r = (LANG === 'en' && EN[s]) || s;
+  args.forEach((a, i) => { r = r.split('{' + i + '}').join(a); });
+  return r;
+}
+/* Textos fijos: se traducen solos en cuanto aparecen en la página (y vuelven al español al cambiar de idioma) */
+const TR_ATTRS = ['title', 'placeholder', 'data-tip'];
+const trStr = s => { if (LANG !== 'en') return s; const k = s.trim(), e = k && EN[k]; return e ? s.replace(k, () => e) : s; };
+function trText(n){
+  if (n.__tr === undefined || n.nodeValue !== n.__tr) n.__es = n.nodeValue;   // texto nuevo, escrito en español
+  const v = trStr(n.__es); n.__tr = v;
+  if (n.nodeValue !== v) n.nodeValue = v;
+}
+function trAttrs(el){
+  for (const a of TR_ATTRS){
+    if (!el.hasAttribute(a)) continue;
+    const src = el.__esA ??= {}, put = el.__trA ??= {}, cur = el.getAttribute(a);
+    if (src[a] === undefined || cur !== put[a]) src[a] = cur;
+    const v = trStr(src[a]); put[a] = v;
+    if (cur !== v) el.setAttribute(a, v);
+  }
+}
+function trWalk(root){
+  if (root.nodeType === 3) return trText(root);
+  if (root.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(root.tagName)) return;
+  trAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()){
+    if (n.nodeType === 3){ if (!/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName)) trText(n); }
+    else trAttrs(n);
+  }
+}
+new MutationObserver(list => {
+  for (const m of list){
+    if (m.type === 'characterData') trText(m.target);
+    else if (m.type === 'attributes') trAttrs(m.target);
+    else m.addedNodes.forEach(trWalk);
+  }
+}).observe(document.documentElement, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:TR_ATTRS });
+trWalk(document.body);
+</script>
+<script>
+/* =====================================================================
+   1) PERFILES DE SONIDO (sintetizados, nada de samples)
+   Un teclazo es un impacto corto de plástico: un "tick" de contacto + ruido
+   que resuena en ciertas bandas (tecla, plate, carcasa). Casi nada de tonos puros.
+   Capa de ruido  {n:'hp'|'lp'|'bp', f, q, g, d, t, a}
+   Capa de tono   {o:'sine'|'triangle', f, f2, g, d, t, a}
+   f = frecuencia (Hz), q = resonancia, g = intensidad relativa (ruido y tono
+   compensados para que g=1 suene parecido), d = caída (s), t = retardo (s)
+   level = volumen percibido del switch respecto a los demás.
+   tone  = amortiguación (corta agudos, como espuma o carcasa), en Hz.
+   ===================================================================== */
+const SWITCHES = [
+  { id:'blue', name:'Azul', tag:'Clicky', color:'#3b82f6', level:1,
+    desc:'Click agudo y marcado. El clásico ruidoso.',
+    down:[ // click del jacket al activar…
+           {n:'hp',f:3800,q:.7,g:1.4,d:.008},{n:'bp',f:5200,q:6,g:.9,d:.018},
+           {n:'bp',f:3600,q:5,g:.7,d:.016},{o:'sine',f:4100,g:.25,d:.012},
+           // …y golpe al fondo un instante después
+           {n:'bp',f:2100,q:2.5,g:.7,d:.035,t:.022},{n:'bp',f:1200,q:3,g:.35,d:.04,t:.022}],
+    up:  [{n:'hp',f:4000,q:.7,g:.6,d:.006},{n:'bp',f:4700,q:6,g:.5,d:.012},
+          {n:'bp',f:2500,q:2.5,g:.35,d:.016,t:.004}] },
+  { id:'brown', name:'Marrón', tag:'Táctil', color:'#b7791f', level:.55, tone:6000,
+    desc:'Bultito suave sin click. Para escribir mucho.',
+    down:[{n:'bp',f:2400,q:1,g:.15,d:.012},
+          {n:'hp',f:4200,q:.7,g:.3,d:.003,t:.012},{n:'bp',f:1800,q:2.5,g:1,d:.035,t:.012},
+          {n:'bp',f:950,q:3,g:.5,d:.045,t:.012},{o:'sine',f:1350,g:.12,d:.03,t:.012}],
+    up:  [{n:'bp',f:2300,q:2.5,g:.55,d:.018},{n:'hp',f:4500,q:.7,g:.15,d:.002}] },
+  { id:'red', name:'Rojo', tag:'Lineal', color:'#ef4444', level:.6, tone:7000,
+    desc:'Recorrido liso, “clack” limpio al fondo y al subir.',
+    down:[{n:'hp',f:4500,q:.7,g:.35,d:.003},{n:'bp',f:2100,q:2.5,g:1,d:.035},
+          {n:'bp',f:1150,q:3,g:.45,d:.045},{o:'sine',f:1500,g:.1,d:.03}],
+    up:  [{n:'hp',f:5000,q:.7,g:.25,d:.002},{n:'bp',f:2700,q:3,g:.65,d:.028}] },
+  { id:'cream', name:'Cremoso', tag:'Thocky', color:'#efd9a8', level:.3, tone:1800,
+    desc:'Suave, grave y apagado. Un “thock” redondo, nada estridente.',
+    down:[{n:'bp',f:620,q:2,g:1,d:.05,a:.002},{n:'bp',f:1050,q:3,g:.45,d:.035,a:.002},
+          {n:'bp',f:360,q:3,g:.4,d:.055,a:.002},{o:'sine',f:700,g:.1,d:.04},
+          {n:'hp',f:3500,q:.7,g:.05,d:.002}],
+    up:  [{n:'bp',f:850,q:2.5,g:.4,d:.032,a:.002}] },
+  { id:'black', name:'Negro', tag:'Lineal pesado', color:'#6b7280', level:.6, tone:4500,
+    desc:'Como el rojo pero más grave y seco.',
+    down:[{n:'hp',f:4000,q:.7,g:.25,d:.003},{n:'bp',f:1300,q:2.5,g:1,d:.04},
+          {n:'bp',f:700,q:3,g:.55,d:.055},{o:'sine',f:950,g:.12,d:.035}],
+    up:  [{n:'bp',f:1900,q:3,g:.55,d:.03}] },
+  { id:'dome', name:'Cúpula', tag:'Electrocapacitivo', color:'#8b5cf6', level:.4, tone:2600,
+    desc:'“Thock” de goma amortiguado, con un “pop” al soltar.',
+    down:[{n:'bp',f:720,q:2.5,g:1,d:.04,a:.002},{n:'bp',f:1400,q:3,g:.4,d:.028},
+          {o:'sine',f:820,g:.12,d:.032}],
+    up:  [{n:'bp',f:1050,q:3,g:.8,d:.03},{n:'bp',f:2000,q:3,g:.3,d:.018},
+          {o:'sine',f:1150,g:.1,d:.016}] },
+  { id:'spring', name:'Resorte', tag:'Buckling spring', color:'#10b981', level:1,
+    desc:'Resorte que se dobla: click metálico con eco.',
+    down:[{n:'hp',f:3100,q:.8,g:1.6,d:.015},{n:'bp',f:2250,q:5,g:.165,d:.08},
+          {o:'sine',f:2600,f2:2520,g:.23,d:.13},{n:'bp',f:1050,q:1,g:.23,d:.05,t:.02}],
+    up:  [{n:'hp',f:2900,q:.8,g:1.26,d:.014},{n:'bp',f:2450,q:5,g:.115,d:.07}] },
+  { id:'type', name:'Máquina de escribir', tag:'Retro', color:'#d4a373', level:.95,
+    desc:'Martillazo seco con resonancia metálica.',
+    down:[{n:'hp',f:2200,q:.7,g:1.3,d:.012},
+          {o:'sine',f:2930,g:.35,d:.09},{o:'sine',f:4370,g:.22,d:.07},{o:'sine',f:1730,g:.25,d:.06},
+          {n:'bp',f:1600,q:2,g:.8,d:.03,t:.004},{n:'bp',f:260,q:1.5,g:.6,d:.04,t:.004}],
+    up:  [{n:'bp',f:1300,q:2.5,g:.45,d:.025},{n:'hp',f:3500,q:.7,g:.2,d:.004}] },
+  { id:'optical', name:'Óptico', tag:'Gamer', color:'#22d3ee', level:.65,
+    desc:'Corto, nítido y rapidísimo.',
+    down:[{n:'bp',f:2600,q:1,g:.53,d:.018},{n:'hp',f:5000,q:.7,g:.5,d:.006},
+          {o:'sine',f:420,f2:330,g:.6,d:.03,t:.004}],
+    up:  [{n:'bp',f:3200,q:1,g:.26,d:.015}] },
+  { id:'silent', name:'Silencioso', tag:'Amortiguado', color:'#94a3b8', level:.14, tone:1300,
+    desc:'Casi nada. Para la oficina o de noche.',
+    down:[{n:'bp',f:500,q:1.5,g:1,d:.035,a:.003},{n:'bp',f:900,q:2,g:.3,d:.015,a:.003}],
+    up:  [{n:'bp',f:700,q:1.5,g:.4,d:.015,a:.003}] },
+];
+const RATTLE = {n:'bp',f:3400,q:3,g:.35,d:.025,t:.03};   // traqueteo de estabilizador
+const LOUD_TARGET = 0.08;   // sonoridad de un switch con level 1
+const PEAK_TARGET = 0.55;   // para sonidos propios subidos por el usuario
+
+/* =====================================================================
+   2) LAYOUT DEL TECLADO (75%, códigos físicos)
+   ===================================================================== */
+const L = (s) => s.split(' ').map(c => [c]);
+const LAYOUT = [
+  [['Escape','Esc'],...Array.from({length:12},(_,i)=>['F'+(i+1),'F'+(i+1)]),['PrintScreen','ImpPt'],['Insert','Ins'],['Delete','Supr']],
+  [['Backquote','`'],...'1234567890'.split('').map(d=>['Digit'+d,d]),['Minus','-'],['Equal','='],['Backspace','⌫',2],['Home','Inicio']],
+  [['Tab','Tab',1.5],...'QWERTYUIOP'.split('').map(k=>['Key'+k,k]),['BracketLeft','['],['BracketRight',']'],['Backslash','\\',1.5],['PageUp','RePág']],
+  [['CapsLock','Bloq Mayús',1.75],...'ASDFGHJKL'.split('').map(k=>['Key'+k,k]),['Semicolon',';'],['Quote',"'"],['Enter','Enter',2.25],['PageDown','AvPág']],
+  [['ShiftLeft','Shift',2.25],...'ZXCVBNM'.split('').map(k=>['Key'+k,k]),['Comma',','],['Period','.'],['Slash','/'],['ShiftRight','Shift',1.75],['ArrowUp','↑'],['End','Fin']],
+  [['ControlLeft','Ctrl',1.25],['MetaLeft','Win',1.25],['AltLeft','Alt',1.25],['Space','',6.25],['AltRight','AltGr'],['ContextMenu','☰'],['ControlRight','Ctrl'],['ArrowLeft','←'],['ArrowDown','↓'],['ArrowRight','→']],
+];
+const BIG = new Set(['Space','Enter','Backspace','ShiftLeft','ShiftRight','NumpadEnter','NumpadAdd','CapsLock','Tab','Backslash']);
+const GROUPS = {
+  all:     () => true,
+  letters: c => c.startsWith('Key'),
+  digits:  c => c.startsWith('Digit'),
+  mods:    c => /^(Shift|Control|Alt|Meta|CapsLock|Tab|ContextMenu|Escape)/.test(c),
+  big:     c => BIG.has(c),
+  fn:      c => /^F\d+$/.test(c),
+  nav:     c => /^(Arrow|Home|End|Page|Insert|Delete|PrintScreen)/.test(c),
+};
+const NO_DEFAULT = new Set(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown',
+  'Home','End','Backspace','Quote','Slash','ContextMenu']);
+
+/* =====================================================================
+   3) ESTADO
+   ===================================================================== */
+const STORE = 'teclazo.v1';
+const defaults = { base:'blue', vol:.7, vari:.5, release:true, stab:true, mute:false, custom:[], profiles:[], favs:[], tab:'keys',
+  mouse:'none', mouseVol:.7, packsInit:false };
+let state = Object.assign({}, defaults, (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })());
+state.mute = false;   // siempre arranca con sonido
+if (state.volVer !== 2 && localStorage.getItem(STORE)){  // antes el mouse iba "encima" del volumen general (0–150%)
+  state.mouseVol = Math.min(1, Math.round(state.vol * Math.sqrt(state.mouseVol ?? 1) * 100) / 100);
+}
+state.volVer = 2;
+delete state.map; delete state.brush; delete state.view;   // ya no se asignan switches tecla por tecla
+const tempCustom = [];   // sonidos propios demasiado pesados para guardar
+function save(){
+  const out = { ...state, custom: state.custom.filter(c => !c.temp) };
+  try { localStorage.setItem(STORE, JSON.stringify(out)); }
+  catch { toast('No se pudo guardar (almacenamiento lleno).'); }
+}
+const PACKS = [], MOUSE_PACKS = [];   // packs grabados (solo app de escritorio)
+const allSwitches = () => [...(PACKS.length ? PACKS : SWITCHES), ...state.custom];   // los generados solo si no hay grabados
+const getSwitch = id => allSwitches().find(s => s.id === id);
+const switchFor = () => state.base;   // un solo sonido para todo el teclado
+
+/* =====================================================================
+   4) MOTOR DE AUDIO
+   ===================================================================== */
+let ctx = null, master = null, mouseBus = null, outBus = null, noiseBuf = null;   // master = teclado
+const norms = {};          // id -> factor de normalización
+const customBufs = {};     // id -> AudioBuffer
+
+function makeNoise(sr){
+  const b = new AudioBuffer({ length: sr, numberOfChannels: 1, sampleRate: sr });
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+const FT = { hp:'highpass', lp:'lowpass', bp:'bandpass' };
+
+function layer(ac, out, Lr, t0, p, gm){
+  const t = t0 + (Lr.t || 0), a = Lr.a || 0.001, end = t + a + Lr.d;
+  const ny = ac.sampleRate / 2, fr = Math.min(Lr.f * p, ny - 100);
+  // Compensación: el ruido filtrado pierde energía según el ancho de banda que deja pasar,
+  // así una capa de ruido y una de tono con el mismo g suenan parecido de fuertes.
+  let comp = 0.3;
+  if (Lr.n){
+    const q = Lr.q ?? 1;
+    const bw = Lr.n === 'bp' ? fr / q : Lr.n === 'lp' ? fr : ny - fr;
+    comp = 0.52 / Math.sqrt(Math.min(1, Math.max(0.002, bw / ny)));
+  }
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, Lr.g * comp * gm), t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, end);
+  g.connect(out);
+  let src;
+  if (Lr.n){
+    src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = FT[Lr.n];
+    f.frequency.value = fr; f.Q.value = Lr.q ?? 1;
+    src.connect(f).connect(g);
+    src.start(t, Math.random() * 0.85);
+  } else {
+    src = ac.createOscillator(); src.type = Lr.o;
+    src.frequency.setValueAtTime(Lr.f * p, t);
+    if (Lr.f2) src.frequency.exponentialRampToValueAtTime(Lr.f2 * p, end);
+    src.connect(g); src.start(t);
+  }
+  src.stop(end + 0.02);
+}
+
+function renderProfile(ac, out, sw, phase, t0, p, gm, big){
+  const layers = sw[phase] || [];
+  let dest = out;
+  if (sw.tone){            // amortiguación: dos pasabajos suaves en cascada
+    const a = ac.createBiquadFilter(), b = ac.createBiquadFilter();
+    a.type = b.type = 'lowpass';
+    a.frequency.value = b.frequency.value = Math.min(sw.tone * p, ac.sampleRate / 2 - 100);
+    a.Q.value = b.Q.value = 0.6;
+    a.connect(b).connect(out); dest = a;
+  }
+  layers.forEach(Lr => layer(ac, dest, Lr, t0, p, gm));
+  if (big && phase === 'down') layer(ac, dest, RATTLE, t0, 1, gm);
+}
+
+// Calibra el volumen de cada switch por SONORIDAD PERCIBIDA (no por pico):
+// se renderiza offline, se filtra parecido a cómo escucha el oído (menos graves,
+// un poco más de agudos) y se mide la energía. Después se aplica el "level" de cada switch.
+async function measureLoudness(sw){
+  const sr = 44100;
+  const off = new OfflineAudioContext(1, Math.floor(sr * 0.35), sr);
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = .7;
+  const sh = off.createBiquadFilter(); sh.type = 'highshelf'; sh.frequency.value = 1500; sh.gain.value = 4;
+  hp.connect(sh).connect(off.destination);
+  renderProfile(off, hp, sw, 'down', 0, 1, 1, false);
+  const d = (await off.startRendering()).getChannelData(0);
+  let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i];
+  return Math.sqrt(e / (sr * 0.1));     // energía referida a una ventana de 100 ms
+}
+async function computeNorms(){
+  if (!noiseBuf) noiseBuf = makeNoise(44100);
+  for (const sw of SWITCHES){
+    const loud = await measureLoudness(sw);
+    norms[sw.id] = LOUD_TARGET * (sw.level ?? 1) / (loud || 1);
+  }
+}
+
+async function decodeCustom(c){
+  try{
+    const ab = await (await fetch(c.data)).arrayBuffer();
+    const buf = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(ab);
+    let pk = 0;
+    for (let ch = 0; ch < buf.numberOfChannels; ch++){
+      const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+    }
+    customBufs[c.id] = buf; norms[c.id] = PEAK_TARGET / (pk || 1);
+    return true;
+  } catch { return false; }
+}
+
+/* ----- Packs grabados (formato MechVibes v2: config.json + audio) ----- */
+// g = sección dentro de Teclado · bar = usa la barra espaciadora grabada de la Aula F75 Max
+const PACK_INFO = {   // nombre corto, tipo de switch y color para cada pack conocido
+  'aula-f75':                { g:'aula',   name:'Aula F75',                tag:'Lineal',                 color:'#a78bfa' },
+  'aula-f75-max-reaper':     { g:'aula',   name:'Aula F75 Max',            tag:'Reaper · lineal',        color:'#d946ef' },
+  'wooting-60he-v2':         { g:'wooting',name:'Wooting 60HE V2',         tag:'Magnético (HE)',         color:'#f97316', bar:true },
+  'wooting-60he-v2-lekker':  { g:'wooting',name:'Wooting 60HE V2 Lekker',  tag:'Lekker Tikken · HE',     color:'#fb923c' },
+  'steelseries-apex-pro-tkl':{ g:'steel',  name:'SteelSeries Apex Pro TKL',tag:'OmniPoint · thocky',     color:'#f43f5e', bar:true },
+  'steelseries-apex-pro-tkl-kauan':{ g:'steel', name:'Apex Pro TKL (kauankkj)', tag:'OmniPoint',          color:'#e11d48' },
+  'rk61-outemu-red':         { g:'rk61',   name:'RK61 Outemu Red',         tag:'Lineal',                 color:'#ef4444' },
+  'rk61-mx-blue':            { g:'rk61',   name:'RK61 MX Blue',            tag:'Clicky',                 color:'#3b82f6' },
+  'rk61-ajazz-banana':       { g:'rk61',   name:'RK61 Ajazz Banana',       tag:'Modificado · lubricado', color:'#facc15' },
+  // sp = ajustes de la barra espaciadora de ese pack: rate (tono: >1 más agudo), gain (volumen),
+  //      from (usar la grabación de otra tecla cuando la de la barra viene cortada)
+  'epomaker-creamy-jade':    { g:'creamy', name:'Epomaker Creamy Jade',    tag:'Creamy',                 color:'#a7f3d0', sp:{ rate:1.06, gain:1.1 } },
+  'akko-creamy-cyan':        { g:'creamy', name:'Akko Creamy Cyan',        tag:'Creamy',                 color:'#22d3ee' },
+  'hyperx-alloy-mx-blue':    { g:'clicky', name:'HyperX Alloy',            tag:'Switch Blue',            color:'#3b82f6', sp:{ rate:.92, gain:1.15 } },
+  'clicky-perfect':          { g:'clicky', name:'Clicky Perfect',          tag:'Clicky',                 color:'#60a5fa', sp:{ rate:1.06, gain:1.1 } },
+  'fortnite-keyboard':       { g:'clicky', name:'Fortnite Keyboard',       tag:'Clicky gamer',           color:'#22c55e', sp:{ rate:1.06, gain:1.1 } },
+  'mk2-blue':                { g:'clicky', name:'MK2 Blue',                tag:'Switch Blue',            color:'#2563eb' },
+  'gateron-ink-red':         { g:'switch', name:'Gateron Ink Red',         tag:'Lineal',                 color:'#dc2626' },
+  'gateron-yellow-ks9':      { g:'switch', name:'Gateron Yellow KS-9',     tag:'Lineal',                 color:'#eab308', sp:{ gain:1.8 } },
+  'ktt-sea-salt':            { g:'switch', name:'KTT Sea Salt',            tag:'Switch KTT',             color:'#93c5fd' },
+  'akko-matcha-green':       { g:'switch', name:'Akko Matcha Green',       tag:'Switch Akko',            color:'#84cc16' },
+  'bsun-strawberry':         { g:'switch', name:'BSUN Strawberry',         tag:'Switch BSUN',            color:'#f472b6', sp:{ from:'CapsLock', rate:.9, gain:1.1 } },
+  'gravastar-v60-pro-lubed': { g:'otros',  name:'Gravastar V60 Pro',       tag:'Lineal lubricado',       color:'#eab308', bar:true },
+  'wob-rainy75-pro-cocoa':   { g:'otros',  name:'Rainy 75 Pro',            tag:'Kailh Cocoa · thocky',   color:'#c2773a' },
+  'wallhack-k001':           { g:'otros',  name:'Wallhack K-001',          tag:'Gamer',                  color:'#a3a3a3' },
+  'mouse-razer':             { name:'Razer',                   tag:'Ratón',                  color:'#22c55e' },
+  'mouse-gpro-gateron-red':  { name:'Logitech G Pro',          tag:'Gateron Red',            color:'#ef4444' },
+  'mouse-asmr':              { name:'ASMR',                    tag:'Ratón suave',            color:'#94a3b8' },
+};
+const packAudio = {};   // id -> { p: datos del pack, files: { nombre: AudioBuffer } }
+const base = f => String(f || '').split(/[\\/]/).pop();
+
+async function loadPacks(){
+  if (!DESKTOP) return;
+  let list = [];
+  try { list = await window.teclazo.listPacks(); } catch (err) { console.warn('packs', err); }
+  PACKS.length = 0; MOUSE_PACKS.length = 0;
+  list.forEach((p, i) => {
+    const info = PACK_INFO[p.dir] || {};
+    const id = 'pack:' + p.dir;
+    const tag = info.tag || (p.profiles[0] ? p.profiles[0][0].toUpperCase() + p.profiles[0].slice(1) : 'Grabado');
+    const entry = { id, pack:true, group: info.g || 'otros', name: info.name || p.name, tag,
+      color: info.color || PALETTE[i % PALETTE.length], author: p.author || '' };
+    (p.kind === 'mouse' ? MOUSE_PACKS : PACKS).push(entry);
+    packAudio[id] = { p, files:{} };
+  });
+  // Ya no se cargan los 26 packs a la vez: solo el que está elegido (y los que escuchás).
+}
+
+/* Cada pack se carga cuando hace falta y se libera de la memoria si hace rato que no se usa. */
+const AULA_MAX = 'pack:aula-f75-max-reaper';
+function ensurePack(id){
+  const P = packAudio[id];
+  if (!P) return Promise.resolve();
+  P.used = performance.now();
+  return P.loading ??= decodePack(id).catch(err => console.warn('pack', id, err));
+}
+function packsInUse(){
+  const keep = new Set([state.base, state.mouse]);
+  const P = packAudio[state.base];
+  if (P && PACK_INFO[P.p.dir]?.bar) keep.add(AULA_MAX);   // la barra grabada que usan los packs viejos
+  return keep;
+}
+function preloadCurrent(){ for (const id of packsInUse()) ensurePack(id); }
+function releaseIdlePacks(){
+  const keep = packsInUse(), now = performance.now();
+  for (const [id, P] of Object.entries(packAudio)){
+    if (keep.has(id) || !P.loading || now - (P.used || 0) < 90e3) continue;
+    P.files = {}; P.loading = null; P.cut = null;
+    if (id === AULA_MAX) _sb = undefined;
+  }
+}
+setInterval(releaseIdlePacks, 60e3);
+
+async function decodePack(id){
+  const P = packAudio[id], p = P.p, names = new Set();
+  if (p.method === 'single' && p.audio_file) names.add(p.audio_file);
+  for (const d of Object.values(p.definitions)) if (d && d.audio_file) names.add(base(d.audio_file));
+  const dec = new OfflineAudioContext(1, 1, 44100);
+  let pk = 0;
+  for (const f of names){
+    try {
+      const bin = atob(await window.teclazo.readPackFile(p.dir, f));   // llega en base64
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      let buf = await dec.decodeAudioData(bytes.buffer);
+      if (buf.numberOfChannels > 1){   // a mono: suena igual y ocupa la mitad de memoria
+        const m = new AudioBuffer({ length: buf.length, sampleRate: buf.sampleRate, numberOfChannels: 1 });
+        const out = m.getChannelData(0), n = buf.numberOfChannels;
+        for (let ch = 0; ch < n; ch++){ const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) out[i] += d[i] / n; }
+        buf = m;
+      }
+      P.files[f] = buf;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++){
+        const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) if (d[i] > pk || -d[i] > pk) pk = Math.abs(d[i]);
+      }
+    } catch (err) { console.warn('No pude leer', p.dir, f, err); }
+  }
+  norms[id] = (0.5 / (pk || 1)) * p.volume;
+}
+
+/* ----- Barra espaciadora -----
+   En casi todos los packs el "espacio" es una tecla más. Lo hacemos sonar como una barra de verdad:
+   más grave, más apagada y con el tic metálico del estabilizador. Si el pack trae una grabación
+   propia de barra (Aula F75 y Aula F75 Max), se usa esa tal cual. */
+function hasRealSpacebar(P){
+  const d = P.p.definitions.Space;
+  return !!(d && d.audio_file && /space/i.test(d.audio_file));
+}
+// La barra grabada de la Aula F75 Max, que se usa en los packs que no traen la suya
+let _sb;
+function spacebarBuf(){
+  if (_sb !== undefined) return _sb;
+  const buf = packAudio[AULA_MAX]?.files['spacebar.ogg'];
+  if (!buf){ ensurePack(AULA_MAX); return null; }   // todavía cargando (o no está): se usa el efecto de antes
+  let pk = 0;
+  for (let ch = 0; ch < buf.numberOfChannels; ch++){
+    const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > pk) pk = Math.abs(d[i]);
+  }
+  return _sb = { buf, norm: 0.6 / (pk || 1) };   // un poco más fuerte que una tecla normal (0.5)
+}
+
+// Qué sonido del pack usar para una tecla (si el pack no la trae, se elige una parecida)
+function packDef(P, code){
+  const defs = P.p.definitions;
+  // Sin «variación natural» todas las teclas normales usan la misma grabación (las grandes conservan la suya)
+  if (!state.vari && P.p.kind !== 'mouse' && !BIG.has(code) && !code.startsWith('Mouse')){
+    P.ref ??= defs.KeyF || defs.KeyJ || defs.KeyA || defs[Object.keys(defs).find(k => /^(Key|Digit)/.test(k))] || null;
+    if (P.ref) return P.ref;
+  }
+  if (defs[code]) return defs[code];
+  if (code.startsWith('Mouse')) return code.startsWith('MouseWheel') ? null : defs.MouseLeft || null;
+  if (BIG.has(code)) for (const k of ['Space', 'Enter', 'Backspace']) if (defs[k]) return defs[k];
+  P.fallback ??= Object.keys(defs).filter(k => /^(Key|Digit)/.test(k));
+  const keys = P.fallback.length ? P.fallback : Object.keys(defs);
+  let h = 0; for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return defs[keys[Math.abs(h) % keys.length]];
+}
+
+/* ----- Recorte de cada grabación -----
+   Los packs traen cada tecla como un trozo [inicio, fin] de un archivo, cortado «a ojo»: casi siempre con silencio
+   antes del golpe (se oía con retraso), a veces con ruido de fondo alrededor o con el golpe siguiente partido
+   por la mitad (se oía entrecortado), y a menudo con el sonido de soltar la tecla pegado al de pulsarla.
+   Aquí se mide cada trozo una vez y se guarda: dónde empieza el golpe de verdad, dónde acaba y, si lo trae,
+   dónde está el sonido de soltar para tocarlo cuando la tecla se suelta de verdad. */
+function fileNoise(buf){   // ruido de fondo del archivo: nivel de sus ratos más silenciosos
+  if (buf._nf !== undefined) return buf._nf;
+  const d = buf.getChannelData(0), w = Math.max(32, Math.round(buf.sampleRate * 0.005)), r = [];
+  for (let i = 0; i + w <= d.length; i += w){ let e = 0; for (let j = 0; j < w; j++) e += d[i + j] * d[i + j]; r.push(Math.sqrt(e / w)); }
+  r.sort((x, y) => x - y);
+  return buf._nf = r.length ? r[Math.floor(r.length * 0.1)] : 0;
+}
+function analyzeSeg(buf, ms0, ms1){
+  const d = buf.getChannelData(0), sr = buf.sampleRate;
+  const a = Math.max(0, Math.floor(ms0 / 1000 * sr)), b = Math.min(d.length, Math.floor(ms1 / 1000 * sr));
+  const hop = Math.max(8, Math.round(sr / 1000)), n = Math.floor((b - a) / hop);   // envolvente de pico, un punto por ms
+  const res = { off: 0, len: Math.max(0, (b - a) / sr), rel: null };
+  if (n < 12) return res;
+  const env = new Float32Array(n);
+  let pk = 0;
+  for (let k = 0; k < n; k++){
+    let m = 0;
+    for (let i = a + k * hop, e = i + hop; i < e; i++){ const v = d[i] < 0 ? -d[i] : d[i]; if (v > m) m = v; }
+    env[k] = m; if (m > pk) pk = m;
+  }
+  if (!(pk > 0)) return res;
+  const nf = fileNoise(buf), sec = k => k * hop / sr;
+  const thOn = Math.max(pk * 0.10, nf * 4), thTail = Math.max(pk * 0.05, nf * 5);
+  let on = 0; while (on < n - 1 && env[on] < thOn) on++;
+  let last = n - 1; while (last > on && env[last] < thTail) last--;
+  // golpes dentro del trozo: una subida brusca sobre lo que quedaba sonando
+  const hits = [on];
+  let f = env[on];
+  for (let k = on + 1; k <= last; k++){
+    if (env[k] >= pk * 0.2 && env[k] > f * 2.5 && k - hits[hits.length - 1] >= 25) hits.push(k);
+    f = Math.max(env[k], f * 0.9);
+  }
+  // cola tras lo último que suena (corta si la grabación tiene ruido de fondo, para no dejarlo oír)
+  let end = Math.min(n, last + (nf * 5 > pk * 0.05 ? 12 : 30));
+  // un último golpe que empieza justo antes del corte y queda a medias: fuera
+  if (hits.length > 1){
+    const h = hits[hits.length - 1];
+    let tail = 0; for (let k = Math.max(h, n - 6); k < n; k++) tail = Math.max(tail, env[k]);
+    if (n - h < 45 && tail >= pk * 0.08){ hits.pop(); end = Math.max(on + 10, h - 2); }
+  }
+  // un primer golpe flojo (el roce antes de la pulsación) seguido de otro mucho más fuerte: se empieza en el fuerte
+  if (hits.length > 1){
+    let m0 = 0; for (let k = hits[0]; k < hits[1] - 2; k++) m0 = Math.max(m0, env[k]);
+    if (m0 < pk * 0.25 && end - hits[1] >= 60){ hits.shift(); on = hits[0]; }
+  }
+  const start = Math.max(0, on - 3);
+  // sonido de soltar: el último golpe, si llega un rato después del de pulsar
+  if (hits.length > 1){
+    const h = hits[hits.length - 1];
+    if (h - on >= 30 && end - h >= 6) res.rel = { off: sec(Math.max(start, h - 3)), len: sec(end - Math.max(start, h - 3)) };
+  }
+  res.off = sec(start); res.len = sec(end - start);
+  return res;
+}
+function segInfo(P, file, seg){
+  const k = file + '|' + seg[0] + '|' + seg[1];
+  return (P.cut ??= {})[k] ??= analyzeSeg(P.files[file], seg[0], seg[1]);
+}
+
+function playPack(id, code, phase, gain = 1, dest = master){
+  const P = packAudio[id]; if (!P || !ctx) return;
+  P.used = performance.now();
+  if (!P.loading){ ensurePack(id); return; }
+  const info = PACK_INFO[P.p.dir] || {}, isMouse = P.p.kind === 'mouse';
+  const sp = code === 'Space' && !isMouse ? info.sp : null;          // ajustes propios de la barra de este pack
+  const def = (sp?.from && P.p.definitions[sp.from]) || packDef(P, code);
+  if (!def || !Array.isArray(def.timing) || !def.timing[0]) return;
+  const file = P.p.method === 'multi' ? base(def.audio_file) : P.p.audio_file;
+  const buf = P.files[file]; if (!buf) return;
+  const dn = def.timing[0], up = def.timing[1];
+  let seg = dn, cut, start, len, synthUp = false;
+  if (phase === 'down'){
+    cut = segInfo(P, file, dn);
+    start = cut.off; len = cut.rel && !isMouse ? cut.rel.off - cut.off : cut.len;   // el «soltar» se toca aparte
+  } else if (up && (isMouse || up[0] !== dn[0] || up[1] !== dn[1])){               // el pack trae su propio sonido al soltar
+    seg = up; cut = segInfo(P, file, up); start = cut.off; len = cut.len;
+  } else if (isMouse){
+    return;
+  } else {
+    cut = segInfo(P, file, dn);
+    if (cut.rel){ start = cut.rel.off; len = cut.rel.len; }
+    else { start = cut.off; len = Math.min(cut.len, 0.07); synthUp = true; }        // sin grabación: un «tic» corto y agudo
+  }
+  start += seg[0] / 1000;
+  if (!(len > 0.004) || start >= buf.duration) return;
+  len = Math.min(len, buf.duration - start);
+  const v = state.vari, t = ctx.currentTime;
+  let rate = 1 + (Math.random() - 0.5) * 0.14 * v;
+  let vol = (norms[id] ?? 0.5) * gain * (1 + (Math.random() - 0.5) * 0.5 * v);
+  let out = dest;
+  if (sp){ rate *= sp.rate || 1; vol *= sp.gain || 1; }
+  if (synthUp){
+    rate *= 1.22; vol *= 0.34;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    hp.connect(dest); out = hp;
+  }
+  const fx = phase === 'down' && code === 'Space' && !isMouse && info.bar;   // solo los packs marcados
+  const SB = fx && spacebarBuf();
+  if (SB){
+    // barra real grabada (Aula F75 Max) mezclada con el golpe propio del pack, así cada barra suena a su teclado
+    const sp = ctx.createBufferSource(), sg = ctx.createGain();
+    sp.buffer = SB.buf; sp.playbackRate.value = rate;
+    sg.gain.value = 0.75 * SB.norm * (P.p.volume || 1) * gain * (1 + (Math.random() - 0.5) * 0.2 * v);
+    sp.connect(sg).connect(dest); sp.start(t);
+    vol *= 0.7; rate *= 0.9;   // el golpe del pack bien presente y un poco más grave (como una tecla grande)
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+    lp.connect(dest); out = lp;
+  } else if (fx){
+    rate *= 0.8; vol *= 1.25;                                        // más grave y un poco más fuerte
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.6;
+    const lo = ctx.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 220; lo.gain.value = 5;
+    lp.connect(lo).connect(dest); out = lp;
+    // tic del estabilizador: el mismo golpe, finito y bajito, un instante después
+    const r = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), rg = ctx.createGain();
+    r.buffer = buf; r.playbackRate.value = rate * 1.18;
+    hp.type = 'highpass'; hp.frequency.value = 2800; rg.gain.value = vol * 0.22;
+    r.connect(hp).connect(rg).connect(dest);
+    r.start(t + 0.016, start, Math.min(len, 0.06));
+  }
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = buf; s.playbackRate.value = rate;
+  const real = len / rate, fade = Math.min(0.012, real / 3);     // el final se apaga suave, sin chasquido
+  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(vol, t + real - fade);
+  g.gain.linearRampToValueAtTime(0, t + real);
+  s.connect(g).connect(out);
+  s.start(t, start, len);
+}
+
+function playMouse(code, phase){
+  if (!ctx || state.mute || !packAudio[state.mouse]) return;
+  playPack(state.mouse, code, phase, 1, mouseBus);
+}
+
+function startAudio(){
+  if (!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint:'interactive' });
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.001; comp.release.value = 0.08;
+    outBus = ctx.createGain(); outBus.connect(comp).connect(ctx.destination);
+    master = ctx.createGain(); master.connect(outBus);
+    mouseBus = ctx.createGain(); mouseBus.connect(outBus);
+    applyVolume();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  document.getElementById('banner').classList.add('hide');
+}
+function applyVolume(){
+  if (!ctx) return;
+  outBus.gain.value = state.mute ? 0 : 1;
+  master.gain.value = state.vol * state.vol * 1.3;           // curva tipo perilla real
+  mouseBus.gain.value = state.mouseVol * state.mouseVol * 1.3;
+}
+
+function play(code, phase, forceId){
+  if (!ctx || state.mute) return;
+  if (phase === 'up' && !state.release) return;
+  const id = forceId || switchFor(code), sw = getSwitch(id);
+  if (!sw) return;
+  if (sw.pack){ playPack(id, code, phase); return; }
+  const v = state.vari;
+  let p  = 1 + (Math.random() - 0.5) * 0.12 * v;
+  const gm = (1 + (Math.random() - 0.5) * 0.35 * v) * (norms[id] ?? 0.3);
+  const big = state.stab && BIG.has(code);
+  if (big) p *= code === 'Space' ? 0.78 : 0.86;
+  const t0 = ctx.currentTime;
+  if (sw.custom){
+    const buf = customBufs[id]; if (!buf) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf; s.playbackRate.value = phase === 'up' ? p * 1.12 : p;
+    g.gain.value = phase === 'up' ? gm * 0.3 : gm;
+    s.connect(g).connect(master); s.start(t0);
+    return;
+  }
+  const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master);
+  renderProfile(ctx, bus, sw, phase, t0, p, gm, big);
+  setTimeout(() => bus.disconnect(), 600);
+}
+
+/* =====================================================================
+   5) UI
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const kb = $('#kb'), keyEls = {};
+let presses = 0;
+
+function buildKeyboard(){
+  LAYOUT.forEach((row, i) => {
+    const r = document.createElement('div'); r.className = 'row' + (i === 0 ? ' frow' : '');
+    row.forEach(([code, label, w = 1]) => {
+      const el = document.createElement('div');
+      el.className = 'key'; el.dataset.code = code; el.style.setProperty('--w', w);
+      el.innerHTML = '<span class="lbl"></span><i class="stem"></i>';
+      el.querySelector('.lbl').textContent = label;
+      r.appendChild(el); keyEls[code] = el;
+    });
+    kb.appendChild(r);
+  });
+  // Mostrar las letras reales del teclado del usuario (ñ, ç, etc.) si el navegador lo permite
+  navigator.keyboard?.getLayoutMap?.().then(m => {
+    for (const code in keyEls){
+      if (!/^(Key|Digit|Minus|Equal|Bracket|Backslash|Semicolon|Quote|Backquote|Comma|Period|Slash)/.test(code)) continue;
+      const ch = m.get(code); if (ch) keyEls[code].querySelector('.lbl').textContent = ch.toUpperCase();
+    }
+  }).catch(() => {});
+}
+
+function refreshKeys(){
+  preloadCurrent();
+  const sw = getSwitch(state.base);
+  for (const code in keyEls){ keyEls[code].style.setProperty('--sw', sw.color); keyEls[code].title = sw.name; }
+  renderSwitchList();
+  renderProfiles();
+}
+
+function makeCard(sw, selected){
+  const el = document.createElement('div');
+  el.className = 'sw' + (selected ? ' sel' : '');
+  el.style.setProperty('--c', sw.color);
+  el.title = sw.pack ? T('Grabado') + (sw.author ? T(' · pack de {0}', sw.author) : '') : (sw.desc || '');
+  el.innerHTML = `<div class="sq"></div><div style="min-width:0"><span class="nm"></span><span class="tg"></span></div>`;
+  el.querySelector('.nm').textContent = sw.name;
+  el.querySelector('.tg').textContent = sw.tag;
+  return el;
+}
+
+/* Secciones dentro de Teclado (en el orden en que se muestran) */
+const KEY_GROUPS = [
+  ['favs',   '⭐ Favoritos'],
+  ['todos',  'Todos los teclados'],
+  ['aula',   'Aula'],
+  ['wooting','Wooting'],
+  ['steel',  'SteelSeries'],
+  ['rk61',   'Royal Kludge RK61'],
+  ['creamy', 'Creamy'],
+  ['clicky', 'Clicky / Blue'],
+  ['switch', 'Switches sueltos'],
+  ['otros',  'Más teclados'],
+  ['synth',  'Generados'],
+  ['custom', '➕ Tus sonidos'],
+];
+const groupOf = sw => sw.custom ? 'custom' : sw.pack ? (sw.group || 'otros') : 'synth';
+const isFav = id => state.favs.includes(id);
+const inGroup = (sw, g) => g === 'favs' ? isFav(sw.id) : g === 'todos' ? !sw.custom : groupOf(sw) === g;
+let keyGroup = 'favs';   // sección abierta: al abrir la app, siempre Favoritos
+function toggleFav(id){
+  const on = !isFav(id);
+  state.favs = on ? [...state.favs, id] : state.favs.filter(x => x !== id);
+  save(); renderSwitchList();
+  toast(T(on ? '⭐ «{0}» añadido a Favoritos.' : '«{0}» quitado de Favoritos.', getSwitch(id)?.name));
+}
+
+function renderSwitchList(){
+  const list = $('#swList'); list.innerHTML = '';
+  const all = allSwitches();
+  const groups = KEY_GROUPS.filter(([g]) => g === 'favs' || all.some(sw => inGroup(sw, g)));
+  const cur0 = all.find(sw => sw.id === state.base);
+  if (!groups.some(([g]) => g === keyGroup)) keyGroup = cur0 ? groupOf(cur0) : groups[0]?.[0];
+
+  const bar = document.createElement('div'); bar.className = 'grp-bar';
+  groups.forEach(([g, label]) => {
+    const n = all.filter(sw => inGroup(sw, g)).length;
+    const b = document.createElement('button');
+    b.className = 'grp ' + g + (g === keyGroup ? ' on' : '') + (cur0 && groupOf(cur0) === g ? ' has' : '');
+    b.innerHTML = `<span></span><small>${n}</small>`;
+    b.querySelector('span').textContent = label;
+    b.addEventListener('click', () => { keyGroup = g; renderSwitchList(); });
+    bar.appendChild(b);
+  });
+  list.appendChild(bar);
+
+  const shown = keyGroup === 'favs' ? state.favs.map(id => all.find(sw => sw.id === id)).filter(Boolean)
+                                    : all.filter(sw => inGroup(sw, keyGroup));
+  if (keyGroup === 'favs' && !shown.length){
+    const h = document.createElement('div'); h.className = 'fav-empty';
+    h.textContent = 'Todavía no tienes favoritos. Pulsa la ☆ de cualquier teclado (en «Todos los teclados» o en otra sección) y aparecerá aquí.';
+    list.appendChild(h);
+  }
+  shown.forEach(sw => {
+    const el = makeCard(sw, state.base === sw.id);
+    const fav = isFav(sw.id);
+    el.insertAdjacentHTML('beforeend', '<button class="play" title="Escuchar sin elegirlo">▶</button>' +
+      `<button class="fav${fav ? ' on' : ''}" title="${fav ? 'Quitar de Favoritos' : 'Guardar en Favoritos'}">${fav ? '★' : '☆'}</button>` +
+      (sw.custom ? '<button class="del" title="Eliminar">✕</button>' : ''));
+    el.addEventListener('click', e => {
+      if (e.target.closest('.fav'))  { toggleFav(sw.id); return; }
+      if (e.target.closest('.play')) { preview(sw.id); return; }
+      if (e.target.closest('.del'))  { removeCustom(sw.id); return; }
+      state.base = sw.id; save(); refreshKeys(); preview(sw.id);
+    });
+    list.appendChild(el);
+  });
+  const cur = getSwitch(state.base);
+  $('#tabKeys').textContent = '· ' + cur.name;
+  $('#nowKeys').textContent = cur.name + ' (' + T(cur.tag) + ')';
+}
+
+function preview(id){
+  startAudio();
+  ensurePack(id).then(() => {
+    play('KeyJ', 'down', id);
+    setTimeout(() => play('KeyJ', 'up', id), 110);
+  });
+}
+
+const NO_MOUSE = { id:'none', name:'Sin sonido', tag:'Los clics no suenan', color:'#3a3f4b' };
+const mouseName = id => (MOUSE_PACKS.find(m => m.id === id) || NO_MOUSE).name;
+
+function renderMouseList(){
+  preloadCurrent();
+  const list = $('#mouseList'); if (!list) return;
+  list.innerHTML = '';
+  [...MOUSE_PACKS, NO_MOUSE].forEach(mp => {
+    const el = makeCard(mp, state.mouse === mp.id);
+    el.onclick = () => {   // el click en sí ya suena por el hook global
+      state.mouse = mp.id; save(); renderMouseList(); renderProfiles(); startAudio();
+    };
+    list.appendChild(el);
+  });
+  if (!MOUSE_PACKS.length){
+    const h = document.createElement('div'); h.className = 'sw-head';
+    h.textContent = 'No hay packs de ratón. Importa uno desde la pestaña Teclado → «Importar packs (.zip)».'; list.prepend(h);
+  }
+  $('#tabMouse').textContent = '· ' + T(mouseName(state.mouse));
+}
+
+/* ----- pestañas ----- */
+function setTab(t){
+  if (!DESKTOP && t === 'mouse') t = 'keys';
+  if (t === 'test' && state.tab !== 'test') clearHits();   // cada prueba empieza limpia
+  state.tab = t; save();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('on', p.dataset.page === t));
+}
+
+/* ----- perfiles: guardan el sonido del teclado + el del mouse ----- */
+function renderProfiles(){
+  const list = $('#profList'); list.innerHTML = '';
+  if (!state.profiles.length){
+    list.innerHTML = '<span class="prof-empty">Elige un teclado y un ratón, y guárdalos aquí para volver a ellos con un clic.</span>';
+  }
+  state.profiles.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'prof' + (p.base === state.base && (p.mouse === state.mouse || !DESKTOP) ? ' on' : '');
+    b.innerHTML = '<b></b><small></small><span class="x" title="Borrar perfil">✕</span>';
+    b.querySelector('b').textContent = p.name;
+    b.querySelector('small').textContent = (getSwitch(p.base)?.name || '¿?') + (DESKTOP ? ' + ' + T(mouseName(p.mouse)) : '');
+    b.onclick = e => {
+      b.blur();
+      if (e.target.closest('.x')){
+        state.profiles.splice(i, 1); save(); renderProfiles(); toast(T('Perfil «{0}» borrado.', p.name)); return;
+      }
+      if (getSwitch(p.base)) { state.base = p.base; keyGroup = null; }
+      if (p.mouse === 'none' || MOUSE_PACKS.some(m => m.id === p.mouse)) state.mouse = p.mouse;
+      save(); refreshKeys(); renderMouseList(); preview(state.base);
+      toast(T('Perfil «{0}»: {1}', p.name, getSwitch(state.base).name + (DESKTOP ? ' + ' + T(mouseName(state.mouse)) : '')));
+    };
+    list.appendChild(b);
+  });
+}
+function openProfForm(open){
+  $('#profForm').hidden = !open; $('#profAdd').hidden = open;
+  if (open){ const n = $('#profName'); n.value = T('Perfil {0}', state.profiles.length + 1); n.focus(); n.select(); }
+}
+$('#profAdd').onclick = () => openProfForm(true);
+$('#profCancel').onclick = () => openProfForm(false);
+$('#profForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#profName').value.trim().slice(0, 20) || T('Perfil {0}', state.profiles.length + 1);
+  const p = { name, base: state.base, mouse: state.mouse };
+  const i = state.profiles.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0) state.profiles[i] = p; else state.profiles.push(p);
+  save(); openProfForm(false); renderProfiles();
+  toast(T(i >= 0 ? 'Perfil «{0}» actualizado.' : 'Perfil «{0}» guardado.', name));
+};
+$('#profName').onkeydown = e => { if (e.key === 'Escape') openProfForm(false); };
+
+function showCount(){
+  $('#count').textContent = T('{0} pulsaciones', presses.toLocaleString(LANG));
+  $('#tested').textContent = T('{0} de {1} teclas probadas', kb.querySelectorAll('.key.hit').length, Object.keys(keyEls).length);
+}
+function clearHits(){ kb.querySelectorAll('.key.hit').forEach(el => el.classList.remove('hit')); showCount(); }
+$('#hitClear').onclick = e => { e.currentTarget.blur(); clearHits(); };
+function bump(){ presses++; if (!document.hidden) showCount(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  showCount();
+  for (const code in keyEls) keyEls[code].classList.toggle('down', held.has(code));
+});
+
+let toastT;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ----- teclado físico ----- */
+const held = new Set();
+const inField = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+
+// En la app de escritorio las teclas llegan desde un hook global (suenan en todo Windows);
+// en el navegador, desde los eventos de la página.
+const DESKTOP = !!window.teclazo;
+
+function keyDown(code){
+  if (held.has(code)) return;            // ignorar autorepetición
+  held.add(code);
+  play(code, 'down');
+  if (!document.hidden && state.tab === 'test') keyEls[code]?.classList.add('down', 'hit');   // en la prueba, la tecla se queda marcada
+  else if (!document.hidden) keyEls[code]?.classList.add('down');
+  bump();
+}
+function keyUp(code){
+  if (!held.has(code) && code !== 'PrintScreen') return;
+  held.delete(code);
+  play(code, 'up');
+  if (!document.hidden) keyEls[code]?.classList.remove('down');
+}
+
+window.addEventListener('keydown', e => {
+  if (!inField(e.target) && NO_DEFAULT.has(e.code)) e.preventDefault();
+  if (DESKTOP) return;
+  startAudio();
+  if (!e.repeat) keyDown(e.code);
+});
+window.addEventListener('keyup', e => { if (!DESKTOP) keyUp(e.code); });
+window.addEventListener('blur', () => {
+  if (DESKTOP) return;
+  held.clear(); Object.values(keyEls).forEach(el => el.classList.remove('down'));
+});
+
+if (DESKTOP){
+  window.teclazo.onKey(({ code, type }) => {
+    type === 'down' ? keyDown(code) : keyUp(code);
+  });
+  window.teclazo.onMouse(({ code, type }) => {
+    playMouse(code, type);
+  });
+  window.teclazo.onToggleMute(() => $('#muteBtn').click());
+}
+
+/* ----- mouse sobre el teclado dibujado ----- */
+let mouseKey = null;
+kb.addEventListener('mousedown', e => {
+  const el = e.target.closest('.key'); if (!el || e.button !== 0) return;
+  e.preventDefault(); startAudio();
+  mouseKey = el.dataset.code; el.classList.add('down', 'hit'); play(mouseKey, 'down'); bump();
+});
+window.addEventListener('mouseup', () => {
+  if (mouseKey){ play(mouseKey, 'up'); keyEls[mouseKey].classList.remove('down'); mouseKey = null; }
+});
+document.addEventListener('click', startAudio, { once:true });
+
+/* ----- controles ----- */
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { b.blur(); setTab(b.dataset.tab); });
+
+const vol = $('#vol');
+vol.value = state.vol;
+const showVals = () => { $('#volV').textContent = Math.round(state.vol * 100) + '%'; };
+// mover una barra estando en silencio vuelve a activar el sonido (como en Windows)
+const unmuteIfNeeded = () => { if (state.mute){ state.mute = false; showMute(); window.teclazo?.setMute(false); } };
+vol.oninput  = () => { startAudio(); unmuteIfNeeded(); state.vol = +vol.value; applyVolume(); showVals(); save(); };
+showVals();
+
+const mvol = $('#mvol');
+mvol.value = state.mouseVol;
+const showMvol = () => { $('#mvolV').textContent = Math.round(state.mouseVol * 100) + '%'; };
+mvol.oninput = () => { startAudio(); unmuteIfNeeded(); state.mouseVol = +mvol.value; applyVolume(); showMvol(); save(); };
+mvol.onchange = () => { mvol.blur(); playMouse('MouseLeft', 'down'); };   // al soltar la barra, suena un click de prueba
+vol.onchange = () => { vol.blur(); play('KeyJ', 'down'); };
+showMvol();
+
+$('#importPacks').onclick = async () => {
+  const r = await window.teclazo.importPacks();
+  if (r.added.length){
+    await loadPacks(); refreshKeys(); renderMouseList();
+    toast(T('Añadido: {0}', r.added.join(', ')));
+  }
+  if (r.skipped?.length) setTimeout(() => toast(T('Ya los tenías (no se duplicaron): {0}', r.skipped.join(', '))), r.added.length ? 2700 : 0);
+  if (r.failed.length) toast(T('No se pudo importar: {0}', r.failed.join(' · ')));
+};
+$('#openPacks').onclick = () => window.teclazo.openPacksFolder();
+
+$('#release').checked = state.release;
+$('#release').onchange = e => { e.target.blur(); state.release = e.target.checked; save(); };
+$('#vari').checked = state.vari > 0;
+$('#vari').onchange = e => { e.target.blur(); state.vari = e.target.checked ? .5 : 0; save(); };
+
+const muteBtn = $('#muteBtn');
+function showMute(){
+  $('#volbox').classList.toggle('muted', state.mute);
+  muteBtn.innerHTML = state.mute ? '<span class="ic">🔇</span> Silenciado' : '<span class="ic">🔊</span> Sonido';
+  muteBtn.title = state.mute ? 'Clic para volver a activar el sonido' : 'Clic para silenciar todo';
+}
+muteBtn.onclick = () => { muteBtn.blur(); startAudio(); state.mute = !state.mute; applyVolume(); showMute(); save(); window.teclazo?.setMute(state.mute); };
+showMute();
+window.teclazo?.setMute(state.mute);
+
+/* ---------- Batería de los dispositivos (íconos al lado del reloj de Windows) ---------- */
+const BAT_ICON = { keyboard:'⌨️', mouse:'🖱️', headset:'🎧', other:'🔌' };
+const BAT_NAME = { keyboard:'Teclado', mouse:'Ratón', headset:'Cascos', other:'Dispositivo' };
+let lastBat = null;
+function renderBattery(b){
+  lastBat = b;
+  const sw = $('#batSwitch');
+  sw.classList.toggle('on', !!b.enabled);
+  sw.setAttribute('aria-checked', String(!!b.enabled));
+  $('#batState').textContent = b.enabled ? 'Activado' : 'Desactivado';
+  const box = $('#batDevs');
+  box.textContent = '';
+  if (!b.enabled){ box.textContent = 'Actívalo para verla abajo a la derecha, junto al reloj.'; return; }
+  if (!b.devices.length){ box.textContent = b.loading ? 'Buscando dispositivos…' : 'No hay dispositivos inalámbricos con batería conectados.'; return; }
+  for (const d of b.devices){
+    const col = d.level > 50 ? '#34c759' : d.level > 20 ? '#ff9500' : '#ff3b30';
+    const el = document.createElement('span');
+    el.className = 'bat-dev' + (d.stale ? ' stale' : '');
+    el.title = d.name + (d.charging ? T(' — cargando') : '') + (d.stale ? T(' — dormido, última lectura') : '') + ' (' + d.via + ')';
+    const ico = document.createElement('span'); ico.className = 'bat-ico';
+    const fill = document.createElement('b'); fill.style.width = Math.max(4, d.level) + '%'; fill.style.background = col;
+    ico.append(fill);
+    el.append((BAT_ICON[d.type] || '🔌') + ' ' + T(BAT_NAME[d.type] || 'Dispositivo') + ' ', ico, ' ' + d.level + '%' + (d.charging ? ' ⚡' : ''));
+    box.append(el);
+  }
+}
+if (window.teclazo?.getBattery){
+  window.teclazo.onBattery(renderBattery);
+  window.teclazo.getBattery().then(b => renderBattery({ ...b, loading: true }));
+  $('#batSwitch').onclick = async () => {
+    const on = !$('#batSwitch').classList.contains('on');
+    renderBattery({ enabled: on, devices: [], loading: true });
+    await window.teclazo.setBattery(on);
+  };
+}
+
+/* ----- sonidos propios ----- */
+const PALETTE = ['#f472b6','#fb923c','#a3e635','#facc15','#38bdf8','#c084fc','#f87171','#2dd4bf'];
+$('#customFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+  const name = file.name.replace(/\.[^.]+$/, '').slice(0, 24);
+  const c = { id:'c' + Date.now().toString(36), name, tag:'Propio', custom:true,
+    color: PALETTE[state.custom.length % PALETTE.length], desc:'Sonido subido por ti.', data };
+  if (!(await decodeCustom(c))) { toast('No se ha podido leer ese archivo de audio.'); return; }
+  if (file.size > 1_200_000){ c.temp = true; toast('Archivo pesado: se usa solo en esta sesión (no se guarda).'); }
+  else toast(T('«{0}» añadido y elegido.', name));
+  state.custom.push(c); state.base = c.id; keyGroup = 'custom';
+  save(); refreshKeys(); preview(c.id);
+};
+function removeCustom(id){
+  state.custom = state.custom.filter(c => c.id !== id);
+  if (state.base === id) state.base = (PACKS.find(p => p.id === 'pack:hyperx-alloy-mx-blue') || PACKS[0])?.id || 'blue';
+  save(); refreshKeys();
+}
+
+/* ----- idioma ----- */
+function setLang(l){
+  LANG = l === 'en' ? 'en' : 'es';
+  state.lang = LANG; save();
+  document.documentElement.lang = LANG;
+  $('#langSel').value = LANG;
+  refreshKeys(); renderMouseList(); showMute(); showCount();
+  if (lastBat) renderBattery(lastBat);
+  trWalk(document.body);
+}
+$('#langSel').value = LANG;
+$('#langSel').onchange = e => { e.target.blur(); setLang(e.target.value); };
+
+/* =====================================================================
+   6) ARRANQUE
+   ===================================================================== */
+(async function init(){
+  buildKeyboard();
+  if (DESKTOP){
+    document.body.classList.add('desktop');
+    startAudio();   // en la app no hace falta un click para habilitar el audio
+  }
+  await loadPacks();
+  // La primera vez que aparecen packs grabados, se usan por defecto
+  if (!state.packsInit && PACKS.length){
+    const pick = PACKS.find(p => p.id === 'pack:hyperx-alloy-mx-blue') || PACKS[0];
+    state.base = pick.id;
+    if (MOUSE_PACKS.length) state.mouse = MOUSE_PACKS[0].id;
+    state.packsInit = true;
+  }
+  // Arreglo (una sola vez): si la app se abrió sin encontrar los sonidos grabados, quedaron puestos los generados
+  // y el mouse sin sonido. Volvemos a los grabados y a los ajustes normales.
+  if (!state.fix3 && PACKS.length){
+    state.fix3 = true;
+    if (!getSwitch(state.base)?.pack) state.base = (PACKS.find(p => p.id === 'pack:hyperx-alloy-mx-blue') || PACKS[0]).id;
+    if (state.mouse === 'none' && MOUSE_PACKS.length)
+      state.mouse = (MOUSE_PACKS.find(m => m.id === 'pack:mouse-asmr') || MOUSE_PACKS[0]).id;
+    state.vari = .5; state.release = true;
+    $('#vari').checked = true; $('#release').checked = true;
+  }
+  if (!getSwitch(state.base)) state.base = (PACKS.find(p => p.id === 'pack:hyperx-alloy-mx-blue') || PACKS[0])?.id || 'blue';
+  if (state.mouse !== 'none' && DESKTOP && !packAudio[state.mouse]) state.mouse = 'none';
+  // Perfil de ejemplo la primera vez: Aula F75 + Razer
+  if (!state.profilesInit){
+    state.profilesInit = true;
+    if (getSwitch('pack:aula-f75') && MOUSE_PACKS.some(m => m.id === 'pack:mouse-razer'))
+      state.profiles.push({ name:'Perfil 1', base:'pack:aula-f75', mouse:'pack:mouse-razer' });
+  }
+  save();
+  refreshKeys();
+  renderMouseList();
+  setTab('keys');   // al abrir, siempre Teclado → Favoritos
+  showCount();
+  if (!PACKS.length) computeNorms();   // los generados solo se usan si no hay packs grabados
+  state.custom.forEach(decodeCustom);
+  if (DESKTOP) console.debug('packs', JSON.stringify([...PACKS, ...MOUSE_PACKS].map(e =>
+    e.id.slice(5) + ':' + Object.keys(packAudio[e.id].files).length + 'arch:' + (norms[e.id] || 0).toFixed(2))),
+    'base=' + state.base, 'mouse=' + state.mouse);
+})();
+</script>
+</body>
+</html>

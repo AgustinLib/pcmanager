@@ -1,0 +1,14 @@
+Packs de sonido de SugusManager
+===============================
+
+Aquí van los packs de sonido con formato Mechvibes que quieras tener siempre
+disponibles (cada pack es una carpeta con su config.json y sus audios):
+
+    Sonidos\Teclado\<nombre-del-pack>\config.json ...
+    Sonidos\Mouse\<nombre-del-pack>\config.json ...
+
+Lo más cómodo es importarlos desde la propia app (Sonido de teclas -> importar),
+que los guarda en %APPDATA%\SugusManager\Sonidos.
+
+Esta carpeta se publica vacía a propósito: las grabaciones de la comunidad
+pertenecen a sus autores y la mayoría solo permiten uso personal.
